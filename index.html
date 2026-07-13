@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editor de Cardápio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Painel esquerdo: cadastro -->
+    <aside class="editor" aria-label="Cadastro de produtos">
+      <div class="editor-header">
+        <div>
+          <p class="editor-eyebrow">Ferramenta</p>
+          <h1 class="editor-title">Editor de Cardápio</h1>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-open-export" title="Baixar HTML com medidas em cm">
+          Baixar HTML
+        </button>
+      </div>
+
+      <div class="editor-scroll">
+        <!-- Marca -->
+        <section class="panel">
+          <h2 class="panel-title">Marca</h2>
+          <div class="form-grid">
+            <label class="field">
+              <span>Linha superior</span>
+              <input type="text" id="brand-eyebrow" placeholder="SABOR NA BRASA" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Título</span>
+              <input type="text" id="brand-title" placeholder="CARDÁPIO" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Subtítulo</span>
+              <input type="text" id="brand-subtitle" placeholder="HAMBURGUERIA" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Rodapé</span>
+              <input type="text" id="brand-footer" placeholder="FEITO NA BRASA" autocomplete="off">
+            </label>
+          </div>
+        </section>
+
+        <!-- Categorias -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Categorias</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-category">+ Categoria</button>
+          </div>
+          <div class="category-list" id="category-list"></div>
+          <form class="inline-form" id="category-form" hidden>
+            <label class="field">
+              <span>Nome</span>
+              <input type="text" id="cat-title" placeholder="Ex: Hambúrguer" required autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Destaque (opcional)</span>
+              <input type="text" id="cat-accent" placeholder="Ex: Tradicional" autocomplete="off">
+            </label>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" id="btn-cancel-category">Cancelar</button>
+              <button type="submit" class="btn btn-secondary" id="btn-save-category">Salvar</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Produtos -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Produtos</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-product">+ Produto</button>
+          </div>
+
+          <label class="field">
+            <span>Filtrar por categoria</span>
+            <select id="filter-category">
+              <option value="">Todas</option>
+            </select>
+          </label>
+
+          <div class="product-list" id="product-list"></div>
+
+          <form class="product-form" id="product-form" hidden>
+            <h3 class="form-subtitle" id="product-form-title">Novo produto</h3>
+
+            <label class="field">
+              <span>Categoria</span>
+              <select id="product-category" required></select>
+            </label>
+
+            <label class="field">
+              <span>Nome</span>
+              <input type="text" id="product-name" placeholder="Nome do item" required autocomplete="off">
+            </label>
+
+            <label class="field">
+              <span>Preço</span>
+              <input type="text" id="product-price" placeholder="R$ 00,00" required autocomplete="off">
+            </label>
+
+            <label class="field">
+              <span>Descrição</span>
+              <textarea id="product-description" rows="2" placeholder="Ingredientes, tamanho, etc."></textarea>
+            </label>
+
+            <label class="field checkbox-field">
+              <input type="checkbox" id="product-show-photo" checked>
+              <span>Exibir espaço de foto no cardápio</span>
+            </label>
+
+            <div class="field">
+              <span>Imagem</span>
+              <div class="image-upload">
+                <div class="image-preview" id="image-preview" aria-hidden="true">
+                  <span class="image-preview-empty">Sem imagem</span>
+                  <img id="image-preview-img" alt="Prévia da imagem" hidden>
+                </div>
+                <div class="image-actions">
+                  <label class="btn btn-ghost btn-sm file-btn">
+                    Escolher imagem
+                    <input type="file" id="product-image" accept="image/*" hidden>
+                  </label>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-remove-image" hidden>Remover</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" id="btn-cancel-product">Cancelar</button>
+              <button type="submit" class="btn btn-secondary" id="btn-save-product">Salvar produto</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Painel direito: preview -->
+    <main class="preview-panel" aria-label="Prévia do cardápio">
+      <div class="preview-toolbar">
+        <span class="preview-label">Prévia ao vivo</span>
+      </div>
+      <div class="preview-stage">
+        <div class="page" id="menu-page">
+          <header>
+            <div class="brand-eyebrow"></div>
+            <h1 class="logo"></h1>
+            <div class="logo-sub"></div>
+            <div class="flame-divider">
+              <div class="bar"></div>
+              <div class="bar right"></div>
+            </div>
+          </header>
+          <div class="menu-grid" id="menu-grid"></div>
+          <div class="end-flame"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dialog de medidas do HTML exportado -->
+  <dialog class="print-dialog" id="export-dialog" aria-labelledby="export-dialog-title">
+    <form method="dialog" id="export-form" class="print-dialog-inner">
+      <header class="dialog-header">
+        <h2 id="export-dialog-title">Baixar HTML</h2>
+        <p>
+          Informe largura e altura em centímetros. Será baixado um arquivo
+          <strong>.html</strong> com o cardápio nessas medidas (texto real, mesmas fontes).
+          Você pode abrir no navegador ou converter em PDF em sites como
+          <a href="https://smallpdf.com/html-to-pdf" target="_blank" rel="noopener noreferrer">Smallpdf HTML → PDF</a>.
+        </p>
+      </header>
+
+      <div class="dialog-body form-grid form-grid-2">
+        <label class="field">
+          <span>Largura (cm)</span>
+          <input type="number" id="export-width" name="width" min="5" max="200" step="0.1" value="30" required>
+        </label>
+        <label class="field">
+          <span>Altura (cm)</span>
+          <input type="number" id="export-height" name="height" min="5" max="300" step="0.1" value="40" required>
+        </label>
+      </div>
+
+      <p class="dialog-hint" id="export-status" hidden></p>
+
+      <footer class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-export">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-download-html">Baixar HTML</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script src="js/data.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/html-export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
