@@ -276,8 +276,28 @@ textarea {
 
 .list-item-actions {
   display: flex;
+  align-items: center;
   gap: 0.25rem;
   flex-shrink: 0;
+}
+
+.reorder-btns {
+  display: inline-flex;
+  gap: 0.1rem;
+  margin-right: 0.15rem;
+}
+
+.btn-icon {
+  min-width: 1.65rem;
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.btn-icon:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
 }
 
 .thumb {

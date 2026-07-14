@@ -256,6 +256,22 @@
     els.productImage.value = '';
   }
 
+  function moveProduct(productId, direction) {
+    const found = findProduct(productId);
+    if (!found) return;
+
+    const items = found.category.items;
+    const index = items.findIndex((i) => i.id === productId);
+    if (index < 0) return;
+
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return;
+
+    const [item] = items.splice(index, 1);
+    items.splice(target, 0, item);
+    persist();
+  }
+
   function renderProductList() {
     const filter = els.filterCategory.value;
     const rows = [];
@@ -275,6 +291,9 @@
 
     els.productList.innerHTML = rows
       .map(({ cat, item }) => {
+        const index = cat.items.findIndex((i) => i.id === item.id);
+        const isFirst = index <= 0;
+        const isLast = index >= cat.items.length - 1;
         const thumb = item.image
           ? `<img class="thumb" src="${item.image}" alt="">`
           : `<div class="thumb thumb-empty" aria-hidden="true"></div>`;
@@ -286,6 +305,10 @@
               <span class="muted">${escapeHtml(categoryLabel(cat))} · ${escapeHtml(item.price)}</span>
             </div>
             <div class="list-item-actions">
+              <div class="reorder-btns" role="group" aria-label="Reordenar">
+                <button type="button" class="btn btn-ghost btn-xs btn-icon" data-action="move-product-up" title="Subir" aria-label="Mover para cima" ${isFirst ? 'disabled' : ''}>↑</button>
+                <button type="button" class="btn btn-ghost btn-xs btn-icon" data-action="move-product-down" title="Descer" aria-label="Mover para baixo" ${isLast ? 'disabled' : ''}>↓</button>
+              </div>
               <button type="button" class="btn btn-ghost btn-xs" data-action="edit-product">Editar</button>
               <button type="button" class="btn btn-danger-ghost btn-xs" data-action="del-product">Excluir</button>
             </div>
@@ -344,6 +367,17 @@
 
     if (btn.dataset.action === 'edit-product') {
       openProductForm(id);
+      return;
+    }
+
+    if (btn.dataset.action === 'move-product-up') {
+      moveProduct(id, -1);
+      return;
+    }
+
+    if (btn.dataset.action === 'move-product-down') {
+      moveProduct(id, 1);
+      return;
     }
 
     if (btn.dataset.action === 'del-product') {
