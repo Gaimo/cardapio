@@ -126,6 +126,7 @@
                     Escolher imagem
                     <input type="file" id="product-image" accept="image/*" hidden>
                   </label>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-adjust-image" hidden>Ajustar</button>
                   <button type="button" class="btn btn-ghost btn-sm" id="btn-remove-image" hidden>Remover</button>
                 </div>
               </div>
@@ -162,6 +163,33 @@
       </div>
     </main>
   </div>
+
+  <!-- Dialog de recorte de imagem -->
+  <dialog class="print-dialog crop-dialog" id="crop-dialog" aria-labelledby="crop-dialog-title">
+    <div class="print-dialog-inner">
+      <header class="dialog-header">
+        <h2 id="crop-dialog-title">Recortar imagem</h2>
+        <p>Arraste para posicionar e use o zoom para enquadrar no quadrado da foto.</p>
+      </header>
+
+      <div class="dialog-body crop-body">
+        <div class="crop-stage" id="crop-stage">
+          <div class="crop-viewport" id="crop-viewport">
+            <img id="crop-image" alt="" draggable="false">
+          </div>
+        </div>
+        <label class="crop-zoom-field">
+          <span>Zoom</span>
+          <input type="range" id="crop-zoom" min="1" max="3" step="0.01" value="1">
+        </label>
+      </div>
+
+      <footer class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-crop">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-apply-crop">Aplicar</button>
+      </footer>
+    </div>
+  </dialog>
 
   <!-- Dialog de medidas do HTML exportado -->
   <dialog class="print-dialog" id="export-dialog" aria-labelledby="export-dialog-title">

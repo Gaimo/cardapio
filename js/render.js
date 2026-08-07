@@ -65,10 +65,19 @@ function renderItemWithPhoto(item) {
 }
 
 function renderItemNoPhoto(item) {
+  const description = item.description
+    ? `<div class="item-desc">${escapeHtml(item.description)}</div>`
+    : '';
+
   return `
     <div class="item no-photo">
-      <div class="item-name">${escapeHtml(item.name)}</div>
-      <div class="item-price">${escapeHtml(item.price)}</div>
+      <div class="item-info">
+        <div class="item-top">
+          <div class="item-name">${escapeHtml(item.name)}</div>
+          <div class="item-price">${escapeHtml(item.price)}</div>
+        </div>
+        ${description}
+      </div>
     </div>
   `;
 }

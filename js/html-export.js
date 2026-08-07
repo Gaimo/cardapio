@@ -272,8 +272,7 @@ section.category:last-child {
 
 .item.no-photo {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   padding: 0.4rem 0;
 }
 

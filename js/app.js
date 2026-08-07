@@ -10,6 +10,14 @@
   let editingProductId = null;
   let pendingImageData = null;
 
+  /** @type {{ img: HTMLImageElement, offsetX: number, offsetY: number, zoom: number, minScale: number, fromNewUpload: boolean } | null} */
+  let cropState = null;
+  let cropDragging = false;
+  let cropDragStart = null;
+
+  const CROP_OUTPUT_SIZE = 400;
+  const CROP_JPEG_QUALITY = 0.82;
+
   const els = {
     brandEyebrow: document.getElementById('brand-eyebrow'),
     brandTitle: document.getElementById('brand-title'),
@@ -35,9 +43,17 @@
     productImage: document.getElementById('product-image'),
     imagePreview: document.getElementById('image-preview'),
     imagePreviewImg: document.getElementById('image-preview-img'),
+    btnAdjustImage: document.getElementById('btn-adjust-image'),
     btnRemoveImage: document.getElementById('btn-remove-image'),
     btnAddProduct: document.getElementById('btn-add-product'),
     btnCancelProduct: document.getElementById('btn-cancel-product'),
+
+    cropDialog: document.getElementById('crop-dialog'),
+    cropViewport: document.getElementById('crop-viewport'),
+    cropImage: document.getElementById('crop-image'),
+    cropZoom: document.getElementById('crop-zoom'),
+    btnCancelCrop: document.getElementById('btn-cancel-crop'),
+    btnApplyCrop: document.getElementById('btn-apply-crop'),
 
     btnOpenExport: document.getElementById('btn-open-export'),
     exportDialog: document.getElementById('export-dialog'),
@@ -207,11 +223,13 @@
       els.imagePreviewImg.src = dataUrl;
       els.imagePreviewImg.hidden = false;
       els.imagePreview.querySelector('.image-preview-empty').hidden = true;
+      els.btnAdjustImage.hidden = false;
       els.btnRemoveImage.hidden = false;
     } else {
       els.imagePreviewImg.removeAttribute('src');
       els.imagePreviewImg.hidden = true;
       els.imagePreview.querySelector('.image-preview-empty').hidden = false;
+      els.btnAdjustImage.hidden = true;
       els.btnRemoveImage.hidden = true;
     }
   }
@@ -396,6 +414,7 @@
 
     if (!file.type.startsWith('image/')) {
       alert('Selecione um arquivo de imagem.');
+      e.target.value = '';
       return;
     }
 
@@ -407,40 +426,205 @@
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
-      compressImage(reader.result, 400, 0.82)
-        .then((dataUrl) => setImagePreview(dataUrl))
-        .catch(() => setImagePreview(reader.result));
+    reader.onload = () => openCropDialog(reader.result, true);
+    reader.onerror = () => {
+      alert('Não foi possível ler a imagem.');
+      e.target.value = '';
     };
     reader.readAsDataURL(file);
   }
 
-  /**
-   * Redimensiona/comprime a imagem para caber no localStorage.
-   */
-  function compressImage(dataUrl, maxSize, quality) {
+  function loadImage(dataUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        const scale = Math.min(1, maxSize / Math.max(width, height));
-        width = Math.round(width * scale);
-        height = Math.round(height * scale);
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        try {
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        } catch (err) {
-          reject(err);
-        }
-      };
+      img.onload = () => resolve(img);
       img.onerror = reject;
       img.src = dataUrl;
     });
+  }
+
+  function getCropViewportSize() {
+    return els.cropViewport.clientWidth || 280;
+  }
+
+  function getDisplayScale() {
+    if (!cropState) return 1;
+    return cropState.minScale * cropState.zoom;
+  }
+
+  function clampCropOffset() {
+    if (!cropState) return;
+    const V = getCropViewportSize();
+    const scale = getDisplayScale();
+    const displayW = cropState.img.naturalWidth * scale;
+    const displayH = cropState.img.naturalHeight * scale;
+    const minX = Math.min(0, V - displayW);
+    const minY = Math.min(0, V - displayH);
+    cropState.offsetX = Math.min(0, Math.max(minX, cropState.offsetX));
+    cropState.offsetY = Math.min(0, Math.max(minY, cropState.offsetY));
+  }
+
+  function renderCropTransform() {
+    if (!cropState) return;
+    clampCropOffset();
+    const scale = getDisplayScale();
+    const displayW = cropState.img.naturalWidth * scale;
+    const displayH = cropState.img.naturalHeight * scale;
+    els.cropImage.style.width = `${displayW}px`;
+    els.cropImage.style.height = `${displayH}px`;
+    els.cropImage.style.left = `${cropState.offsetX}px`;
+    els.cropImage.style.top = `${cropState.offsetY}px`;
+  }
+
+  function centerCropImage() {
+    if (!cropState) return;
+    const V = getCropViewportSize();
+    const scale = getDisplayScale();
+    const displayW = cropState.img.naturalWidth * scale;
+    const displayH = cropState.img.naturalHeight * scale;
+    cropState.offsetX = (V - displayW) / 2;
+    cropState.offsetY = (V - displayH) / 2;
+    renderCropTransform();
+  }
+
+  async function openCropDialog(dataUrl, fromNewUpload) {
+    try {
+      const img = await loadImage(dataUrl);
+      // Viewport may be 0 before dialog is shown; open first then measure.
+      cropState = {
+        img,
+        offsetX: 0,
+        offsetY: 0,
+        zoom: 1,
+        minScale: 1,
+        fromNewUpload: !!fromNewUpload,
+      };
+
+      els.cropImage.src = dataUrl;
+      els.cropZoom.value = '1';
+      els.cropDialog.showModal();
+
+      requestAnimationFrame(() => {
+        if (!cropState) return;
+        const size = getCropViewportSize();
+        cropState.minScale = Math.max(
+          size / img.naturalWidth,
+          size / img.naturalHeight
+        );
+        centerCropImage();
+      });
+    } catch {
+      alert('Não foi possível abrir a imagem para recorte.');
+      if (fromNewUpload) els.productImage.value = '';
+    }
+  }
+
+  function closeCropDialog({ clearFileInput = false } = {}) {
+    if (els.cropDialog.open) els.cropDialog.close();
+    cropState = null;
+    cropDragging = false;
+    cropDragStart = null;
+    els.cropViewport.classList.remove('is-dragging');
+    els.cropImage.removeAttribute('src');
+    els.cropImage.style.width = '';
+    els.cropImage.style.height = '';
+    els.cropImage.style.left = '';
+    els.cropImage.style.top = '';
+    if (clearFileInput) els.productImage.value = '';
+  }
+
+  function cancelCrop() {
+    const clearFile = !!cropState?.fromNewUpload;
+    closeCropDialog({ clearFileInput: clearFile });
+  }
+
+  function applyCrop() {
+    if (!cropState) return;
+
+    const V = getCropViewportSize();
+    const scale = getDisplayScale();
+    const sx = -cropState.offsetX / scale;
+    const sy = -cropState.offsetY / scale;
+    const sSize = V / scale;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = CROP_OUTPUT_SIZE;
+    canvas.height = CROP_OUTPUT_SIZE;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      cropState.img,
+      sx,
+      sy,
+      sSize,
+      sSize,
+      0,
+      0,
+      CROP_OUTPUT_SIZE,
+      CROP_OUTPUT_SIZE
+    );
+
+    try {
+      const dataUrl = canvas.toDataURL('image/jpeg', CROP_JPEG_QUALITY);
+      setImagePreview(dataUrl);
+      closeCropDialog({ clearFileInput: true });
+    } catch {
+      alert('Falha ao gerar a imagem recortada.');
+    }
+  }
+
+  function onCropPointerDown(e) {
+    if (!cropState) return;
+    cropDragging = true;
+    cropDragStart = {
+      x: e.clientX,
+      y: e.clientY,
+      offsetX: cropState.offsetX,
+      offsetY: cropState.offsetY,
+    };
+    els.cropViewport.classList.add('is-dragging');
+    els.cropViewport.setPointerCapture?.(e.pointerId);
+  }
+
+  function onCropPointerMove(e) {
+    if (!cropDragging || !cropState || !cropDragStart) return;
+    cropState.offsetX = cropDragStart.offsetX + (e.clientX - cropDragStart.x);
+    cropState.offsetY = cropDragStart.offsetY + (e.clientY - cropDragStart.y);
+    renderCropTransform();
+  }
+
+  function onCropPointerUp(e) {
+    if (!cropDragging) return;
+    cropDragging = false;
+    cropDragStart = null;
+    els.cropViewport.classList.remove('is-dragging');
+    try {
+      els.cropViewport.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function onCropZoomInput() {
+    if (!cropState) return;
+    const prevScale = getDisplayScale();
+    const V = getCropViewportSize();
+    const cx = V / 2;
+    const cy = V / 2;
+    // Keep the point under the viewport center stable while zooming.
+    const imgX = (cx - cropState.offsetX) / prevScale;
+    const imgY = (cy - cropState.offsetY) / prevScale;
+    cropState.zoom = parseFloat(els.cropZoom.value) || 1;
+    const nextScale = getDisplayScale();
+    cropState.offsetX = cx - imgX * nextScale;
+    cropState.offsetY = cy - imgY * nextScale;
+    renderCropTransform();
+  }
+
+  function onAdjustImage() {
+    if (!pendingImageData) return;
+    openCropDialog(pendingImageData, false);
   }
 
   function renderEditorLists() {
@@ -524,9 +708,22 @@
     els.filterCategory.addEventListener('change', renderProductList);
 
     els.productImage.addEventListener('change', onImageSelected);
+    els.btnAdjustImage.addEventListener('click', onAdjustImage);
     els.btnRemoveImage.addEventListener('click', () => {
       setImagePreview(null);
       els.productImage.value = '';
+    });
+
+    els.btnCancelCrop.addEventListener('click', cancelCrop);
+    els.btnApplyCrop.addEventListener('click', applyCrop);
+    els.cropZoom.addEventListener('input', onCropZoomInput);
+    els.cropViewport.addEventListener('pointerdown', onCropPointerDown);
+    els.cropViewport.addEventListener('pointermove', onCropPointerMove);
+    els.cropViewport.addEventListener('pointerup', onCropPointerUp);
+    els.cropViewport.addEventListener('pointercancel', onCropPointerUp);
+    els.cropDialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      cancelCrop();
     });
 
     els.btnOpenExport.addEventListener('click', openExportDialog);
